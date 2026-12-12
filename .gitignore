@@ -1,0 +1,25 @@
+# Python and Jupyter
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Local environments
+.venv/
+venv/
+.env
+
+# Generated datasets and checkpoints
+/Datasets/*.json
+!/Datasets/dataset2.json
+!/Datasets/10000_dataset.json
+/Datasets/*.jsonl
+/Datasets/*.json.tmp
+/neural_net/*.pth
+!/neural_net/best_model.pth
+!/neural_net/trained_model.pth
+
+# Experiment outputs
+/graphics_and_stats/results/
