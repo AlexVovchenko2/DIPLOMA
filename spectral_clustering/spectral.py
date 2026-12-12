@@ -1,4 +1,4 @@
-"""Adaptive spectral clustering and the checkpoint’s 47 input features."""
+"""Спектральная кластеризация и расчёт 47 метапризнаков для модели."""
 
 import numpy as np
 from scipy.linalg import eigh
@@ -17,6 +17,7 @@ K_VALUES = range(2, 21)
 
 
 def neighbors(X, count):
+    """Найти соседей каждой точки, исключая саму точку."""
     return NearestNeighbors(n_neighbors=count).fit(X).kneighbors()
 
 
@@ -25,8 +26,10 @@ def _affinity_graph(distances, indices, sigma, k):
     rows = np.repeat(np.arange(n), k)
     columns = indices[:, :k].ravel()
     sigma = np.maximum(sigma, 1e-12)
+    # Наше ядро: exp(−d²/(2σᵢσⱼ)). У Зельник-Манор и Пероны знаменатель равен σᵢσⱼ.
     weights = np.exp(-distances[:, :k].ravel() ** 2 / (2 * sigma[rows] * sigma[columns]))
     graph = csr_matrix((weights, (rows, columns)), shape=(n, n))
+    # Усреднение делает граф симметричным и уменьшает вес одностороннего ребра вдвое.
     return (graph + graph.T) / 2
 
 
@@ -41,12 +44,13 @@ def smallest_eigenpairs(matrix, count):
             order = np.argsort(values)
             return values[order], vectors[:, order]
         except ArpackError:
+            # При сбое разреженного решателя используем плотное разложение.
             pass
     return eigh(matrix.toarray(), subset_by_index=[0, count - 1])
 
 
 class SpectralExperiment:
-    """Reuse the nearest-neighbor search across candidate k values."""
+    """Переиспользовать поиск ближайших соседей при переборе значений k."""
 
     def __init__(self, X, max_k=None, k_sigma=None):
         X = np.asarray(X, dtype=np.float64)
@@ -62,6 +66,7 @@ class SpectralExperiment:
         self.sigma = self.distances[:, k_sigma - 1]
 
     def cluster(self, k):
+        """Разбить точки при заданном числе соседей в графе."""
         if not 1 <= k <= self.max_k:
             raise ValueError(f"k must be between 1 and {self.max_k}")
         graph = _affinity_graph(self.distances, self.indices, self.sigma, k)
@@ -71,6 +76,7 @@ class SpectralExperiment:
 
 
 def _default_sigma_rank(n):
+    """Определить ранг соседа для локального масштаба по размеру набора."""
     return min(n - 1, 40, max(10, n // 25))
 
 
@@ -80,6 +86,7 @@ def _eigenvalue_count(n):
 
 def _partition(values, vectors):
     gaps = np.diff(values)
+    # Ищем наибольший относительный разрыв среди вариантов с двумя и более кластерами.
     relative = gaps[1:] / (np.maximum(values[2:], 0) + 1e-10)
     n_clusters = int(np.argmax(relative)) + 2
     embedding = vectors[:, :n_clusters]
@@ -90,12 +97,12 @@ def _partition(values, vectors):
 
 
 def spectral_clustering(X, k_graph, k_sigma=None):
-    """Return labels, estimated cluster count and smallest Laplacian eigenvalues."""
+    """Вернуть метки, оценку числа кластеров и наименьшие собственные значения лапласиана."""
     return SpectralExperiment(X, max_k=k_graph, k_sigma=k_sigma).cluster(k_graph)
 
 
 def full_graph_clustering(X, k_sigma=None):
-    """Spectral clustering with the same local scales and all off-diagonal edges."""
+    """Кластеризовать точки с тем же правилом выбора масштаба и рёбрами между всеми парами."""
     X = np.asarray(X, dtype=np.float64)
     if X.ndim != 2 or X.shape[0] < 3 or X.shape[1] < 1:
         raise ValueError("Expected a 2D array with at least three points")
@@ -107,6 +114,7 @@ def full_graph_clustering(X, k_sigma=None):
     distances, _ = neighbors(X, k_sigma)
     sigma = np.maximum(distances[:, -1], 1e-12)
     weights = squareform(pdist(X, metric="sqeuclidean"))
+    # То же гауссово ядро с множителем 2, теперь для всех пар точек.
     weights /= -2 * sigma[:, None] * sigma[None, :]
     np.exp(weights, out=weights)
     np.fill_diagonal(weights, 0)
@@ -116,6 +124,7 @@ def full_graph_clustering(X, k_sigma=None):
 
 
 def extract_meta_features(X, rng=None):
+    """Собрать 47 признаков в порядке f0–f46."""
     n = len(X)
     if n < 2:
         raise ValueError("Expected at least two points")
@@ -145,6 +154,7 @@ def extract_meta_features(X, rng=None):
         column = distances[:, k - 1] if n > k else np.zeros(1)
         features.extend([column.mean(), column.std()])
 
+    # Для пробных графов масштаб фиксирован по 15-му соседу или последнему доступному.
     sigma = distances[:, min(15, n - 1) - 1]
     for k in (5, 10, 15, 20):
         if n <= k + 1:

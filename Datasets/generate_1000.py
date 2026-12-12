@@ -1,4 +1,4 @@
-"""Reproduce the original concentric-ring dataset generation procedure."""
+"""Запуск генератора исходной выборки концентрических колец."""
 
 from pathlib import Path
 import sys

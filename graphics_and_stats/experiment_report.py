@@ -1,4 +1,4 @@
-"""Statistics and plots for the notebook's clustering experiments."""
+"""Графики и статистика экспериментов с кластеризацией."""
 
 from dataclasses import dataclass
 
@@ -39,6 +39,7 @@ def print_summary(rows):
 
 def plot_case(X, n_rings, predicted_k, k_ln, sweep, output, *, best_k=None, example=None, truth=None,
               full_result=None):
+    """Сохранить графики разбиений, спектра лапласиана и зависимости ARI от k."""
     output.mkdir(parents=True, exist_ok=True)
     if best_k is None:
         best_k = max(sweep, key=lambda k: sweep[k].ari)
@@ -71,6 +72,7 @@ def plot_case(X, n_rings, predicted_k, k_ln, sweep, output, *, best_k=None, exam
         axis.set_aspect("equal")
         axis.axis("off")
     spectrum.plot(result.eigenvalues, "o-")
+    # При нумерации с нуля выбранный разрыв лежит между λ(c−1) и λ(c).
     spectrum.axvline(result.cluster_count - 0.5, color="tab:red", linestyle="--", label="Выбранный разрыв")
     spectrum.set(xlabel="i", ylabel="λᵢ", title=f"Спектр лапласиана при k={predicted_k}")
     spectrum.legend()

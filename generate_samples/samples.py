@@ -1,4 +1,4 @@
-"""Synthetic 2D clustering tasks with ground-truth labels."""
+"""Генерация двумерных наборов точек с эталонными метками кластеров."""
 
 import numpy as np
 
@@ -30,7 +30,7 @@ def make_demo_rings(n_rings, n_samples_per_ring=275, noise=0.04, random_state=42
 
 def make_olympic_rings(n_samples_per_ring=275, noise=0.025, random_state=20261212, *,
                        spacing=1.85, row_offset=0.95):
-    """Make five intersecting circles, sampling every angular sector."""
+    """Создать пять пересекающихся колец с точками в каждом угловом секторе."""
     rng = np.random.default_rng(random_state)
     centers = np.array([
         [-spacing, 0.0], [0.0, 0.0], [spacing, 0.0],
@@ -60,6 +60,7 @@ def _rotation(angle):
 
 
 def make_sample(family, rng, *, n_clusters=None, counts=None, separation=1.0, noise_scale=1.0):
+    """Сгенерировать точки заданного семейства и их эталонные метки."""
     if family not in FAMILIES:
         raise ValueError(f"Unknown sample family: {family}")
     if n_clusters is None:
@@ -106,13 +107,14 @@ def make_sample(family, rng, *, n_clusters=None, counts=None, separation=1.0, no
             groups.append(group)
         X, labels = _assemble(groups)
 
+    # Поворачиваем и масштабируем весь набор, затем перемешиваем точки вместе с метками.
     X = rng.uniform(0.65, 1.7) * (X @ _rotation(rng.uniform(0, 2 * np.pi)))
     order = rng.permutation(len(X))
     return X[order], labels[order]
 
 
 def make_challenge_sample(family, n_clusters, rng):
-    """Generate an evaluation case with imbalanced sizes and nearby clusters."""
+    """Создать проверочный набор со сближенными кластерами разного размера."""
     counts = rng.permutation(np.rint(np.geomspace(85, 360, n_clusters)).astype(int))
     return make_sample(
         family, rng, n_clusters=n_clusters, counts=counts,

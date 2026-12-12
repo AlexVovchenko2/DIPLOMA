@@ -1,4 +1,4 @@
-"""PyTorch model for multilabel prediction of suitable graph neighbor counts."""
+"""Модель PyTorch для предсказания нескольких подходящих значений k."""
 
 import argparse
 import json
@@ -38,7 +38,7 @@ class KPredictor:
 
     @classmethod
     def load(cls, path=MODEL_PATH):
-        # Older checkpoints serialize a StandardScaler. Load trusted files only.
+        # Старые файлы весов хранят объект StandardScaler. Загружайте только доверенные файлы.
         checkpoint = torch.load(path, map_location="cpu", weights_only=False)
         if tuple(checkpoint["feature_names"]) != FEATURE_NAMES or checkpoint.get("max_k") != MAX_K:
             raise ValueError("Unexpected checkpoint feature schema or k range")
@@ -51,12 +51,14 @@ class KPredictor:
 
     @torch.inference_mode()
     def predict(self, features, top_n=3):
+        """Вернуть наиболее подходящие значения k и их оценки."""
         features = np.asarray(features, dtype=np.float64)
         if features.shape != (len(FEATURE_NAMES),) or not np.isfinite(features).all():
             raise ValueError("Expected 47 finite features in order f0 to f46")
         if not 1 <= top_n <= MAX_K - MIN_K + 1:
             raise ValueError("top_n is outside the candidate k range")
         vector = torch.as_tensor((features - self.mean) / self.scale, dtype=torch.float32)
+        # Выходы с индексами 0 и 1 не соответствуют допустимым k.
         outputs = self.model(vector[None, :])[0, MIN_K:]
         probabilities, indices = torch.topk(outputs, top_n)
         return (indices + MIN_K).tolist(), probabilities.tolist()
@@ -97,6 +99,7 @@ def train_model(dataset, output=MODEL_PATH, epochs=200, batch_size=64, seed=42):
     X, y = _read_dataset(dataset)
     train_X, holdout_X, train_y, holdout_y = train_test_split(X, y, test_size=0.2, random_state=seed)
     val_X, test_X, val_y, test_y = train_test_split(holdout_X, holdout_y, test_size=0.5, random_state=seed)
+    # Средние и масштабы рассчитываются только по обучающей части.
     scaler = StandardScaler().fit(train_X)
 
     def batches(features, targets, training=False):

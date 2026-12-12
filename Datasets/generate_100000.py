@@ -1,4 +1,4 @@
-"""Generate supervised examples for choosing k in spectral clustering."""
+"""Генерация обучающих задач с разметкой подходящих значений k."""
 
 import argparse
 from concurrent.futures import ProcessPoolExecutor
@@ -20,6 +20,7 @@ from spectral_clustering.spectral import FEATURE_NAMES, K_VALUES, SpectralExperi
 
 
 def generate_case(task, *, return_points=False):
+    """Создать набор точек и оценить все k по эталонной разметке."""
     index, seed, min_ari, legacy = task
     rng = np.random.default_rng(np.random.SeedSequence([seed, index]))
     family = "rings" if legacy else FAMILIES[index % len(FAMILIES)]
@@ -28,6 +29,7 @@ def generate_case(task, *, return_points=False):
             X, truth = make_legacy_sample(rng) if legacy else make_sample(family, rng)
             experiment = SpectralExperiment(X)
             scores = [float(adjusted_rand_score(truth, experiment.cluster(k)[0])) for k in K_VALUES]
+            # В разметку входят все значения k, прошедшие порог ARI.
             good_ks = [k for k, score in zip(K_VALUES, scores) if score >= min_ari]
             if good_ks:
                 features = extract_meta_features(X, rng)
@@ -72,7 +74,7 @@ def generate_dataset(args, legacy=False):
         with ProcessPoolExecutor(max_workers=args.workers) as pool, tqdm(
             total=args.count, initial=completed, unit="case"
         ) as progress:
-            # Limit queued work so interruption and restart stay responsive.
+            # Ограничиваем число поставленных задач, чтобы остановка не затягивалась.
             for start in range(completed, args.count, batch_size):
                 stop = min(start + batch_size, args.count)
                 batch = ((i, args.seed, args.min_ari, legacy) for i in range(start, stop))
